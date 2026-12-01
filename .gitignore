@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build output
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Test output / coverage
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+analytics/.venv/
+.venv/
+venv/
+
+# Runtime data
+infra/backups/*
+!infra/backups/.gitkeep
+data/
+
+# Next.js
+.vercel
