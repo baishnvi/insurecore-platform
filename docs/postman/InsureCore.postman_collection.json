@@ -1,0 +1,393 @@
+{
+  "info": {
+    "name": "InsureCore API",
+    "_postman_id": "7b1f2c9e-2f0e-4a4b-9d19-1a2b3c4d5e6f",
+    "description": "Synthetic insurance platform. Run 'Auth > Login' first; the test script stores the access token in the {{token}} variable. Money is always a decimal string.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4100/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "quoteId", "value": "" },
+    { "key": "policyId", "value": "" },
+    { "key": "claimId", "value": "" },
+    { "key": "settlementId", "value": "" },
+    { "key": "appealId", "value": "" },
+    { "key": "idempotencyKey", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.variables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Liveness",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/health", "auth": { "type": "noauth" } },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status ok', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/ready", "auth": { "type": "noauth" } }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@insurecore.test\",\n  \"password\": \"InsureCore!2026\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "auth": { "type": "noauth" }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login ok', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('token', body.data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (customer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@insurecore.test\",\n  \"password\": \"InsureCore!2026\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "name": "Current user",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "Refresh",
+          "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/auth/refresh", "auth": { "type": "noauth" } }
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/auth/logout", "auth": { "type": "noauth" } }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/products" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.length) pm.collectionVariables.set('productId', body.data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Product detail",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/products/{{productId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Quotes",
+      "item": [
+        {
+          "name": "List quotes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/quotes?page=1&pageSize=20", "host": ["{{baseUrl}}"], "path": ["quotes"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "20" }] }
+          }
+        },
+        {
+          "name": "Create quote",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"effectiveFrom\": \"2026-12-05\",\n  \"effectiveTo\": \"2027-12-04\",\n  \"risk\": { \"age\": 35, \"region\": \"urban\", \"usage\": \"private\" },\n  \"coverages\": [{ \"code\": \"collision\" }]\n}"
+            },
+            "url": "{{baseUrl}}/quotes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('quoteId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote detail",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/quotes/{{quoteId}}" }
+        },
+        {
+          "name": "Underwriting decision",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approve\",\n  \"reasonCodes\": [\"MANUAL_REVIEW_COMPLETE\"],\n  \"notes\": \"Reviewed by underwriter\"\n}"
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteId}}/underwriting"
+          }
+        },
+        {
+          "name": "Accept quote",
+          "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/quotes/{{quoteId}}/accept" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) pm.collectionVariables.set('policyId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Policies",
+      "item": [
+        {
+          "name": "List policies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/policies?page=1&pageSize=20", "host": ["{{baseUrl}}"], "path": ["policies"], "query": [{ "key": "page", "value": "1" }, { "key": "pageSize", "value": "20" }] }
+          }
+        },
+        {
+          "name": "Policy detail",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/policies/{{policyId}}" }
+        },
+        {
+          "name": "Apply endorsement",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"coverage_change\",\n  \"effectiveDate\": \"2026-12-10\",\n  \"details\": { \"coverageCode\": \"theft\", \"newLimit\": \"25000.00\" }\n}"
+            },
+            "url": "{{baseUrl}}/policies/{{policyId}}/endorsements"
+          }
+        },
+        {
+          "name": "Renew policy",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/policies/{{policyId}}/renewals"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Claims",
+      "item": [
+        {
+          "name": "List claims",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/claims?page=1&pageSize=20" }
+        },
+        {
+          "name": "Create claim",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policyId\": \"{{policyId}}\",\n  \"incidentAt\": \"2026-11-20\",\n  \"claimType\": \"collision\",\n  \"claimedAmount\": \"2500.00\",\n  \"description\": \"Rear bumper damage in a car park; third party details recorded.\"\n}"
+            },
+            "url": "{{baseUrl}}/claims"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) pm.collectionVariables.set('claimId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim detail",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/claims/{{claimId}}" }
+        },
+        {
+          "name": "Assign to me",
+          "request": { "method": "POST", "header": [], "body": { "mode": "raw", "raw": "{}" }, "url": "{{baseUrl}}/claims/{{claimId}}/assign" }
+        },
+        {
+          "name": "Record decision",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approved\",\n  \"reasonCodes\": [\"COVERED_COLLISION\", \"DEDUCTIBLE_APPLIED\"],\n  \"notes\": \"Damage consistent with report\"\n}"
+            },
+            "url": "{{baseUrl}}/claims/{{claimId}}/decisions"
+          }
+        },
+        {
+          "name": "Submit appeal",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grounds\": \"New garage invoice supports the full repair cost.\"\n}"
+            },
+            "url": "{{baseUrl}}/claims/{{claimId}}/appeals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const appeal = body.data && (body.data.appeals ? body.data.appeals[0] : body.data);",
+                  "if (appeal && appeal.id) pm.collectionVariables.set('appealId', appeal.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Settlements",
+      "item": [
+        {
+          "name": "Create settlement",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/claims/{{claimId}}/settlements"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) pm.collectionVariables.set('settlementId', body.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Execute payout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/claims/{{claimId}}/settlements/{{settlementId}}/pay"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('payout succeeded', () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List settlements",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/settlements?page=1&pageSize=20" }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        { "name": "Portfolio", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/analytics/portfolio" } },
+        { "name": "Claims", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/analytics/claims" } },
+        { "name": "Underwriting", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/analytics/underwriting" } }
+      ]
+    },
+    {
+      "name": "Audit",
+      "item": [
+        { "name": "Recent events", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/audit?page=1&pageSize=20" } },
+        { "name": "Verify chain", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/audit/verify" } }
+      ]
+    }
+  ]
+}

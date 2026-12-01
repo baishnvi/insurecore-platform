@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -7,7 +8,16 @@ import { corsOrigins, env } from './config/env.js';
 import { AppError, errorHandler, notFoundHandler } from './http/errors.js';
 import { requestIdMiddleware } from './http/request-id.js';
 import { logger } from './observability/logger.js';
+import { authRouter } from './routes/auth.js';
+import { auditRouter } from './routes/audit.js';
+import { appealsRouter, claimsRouter, documentsRouter } from './routes/claims.js';
 import { healthRouter } from './routes/health.js';
+import { policiesRouter } from './routes/policies.js';
+import { productsRouter } from './routes/products.js';
+import { quotesRouter } from './routes/quotes.js';
+import { settlementsRouter } from './routes/settlements.js';
+import { usersRouter } from './routes/users.js';
+import { analyticsRouter, webhooksRouter } from './routes/webhooks.js';
 
 type RequestWithId = IncomingMessage & { requestId?: string };
 
@@ -67,10 +77,27 @@ export function createApp(): Express {
       maxAge: 600,
     }),
   );
+  // Webhooks verify an HMAC over the raw bytes, so this router must be mounted
+  // before the global JSON parser. It declares its own raw body parser.
+  app.use(`${env.API_BASE_PATH}/webhooks`, webhooksRouter);
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+  app.use(cookieParser());
 
   app.use(env.API_BASE_PATH, healthRouter);
+  // Orchestrators (Docker/Kubernetes) probe unversioned paths; keep both forms.
+  app.use(healthRouter);
+  app.use(`${env.API_BASE_PATH}/auth`, authRouter);
+  app.use(`${env.API_BASE_PATH}/users`, usersRouter);
+  app.use(`${env.API_BASE_PATH}/products`, productsRouter);
+  app.use(`${env.API_BASE_PATH}/quotes`, quotesRouter);
+  app.use(`${env.API_BASE_PATH}/policies`, policiesRouter);
+  app.use(`${env.API_BASE_PATH}/claims`, claimsRouter);
+  app.use(`${env.API_BASE_PATH}/appeals`, appealsRouter);
+  app.use(`${env.API_BASE_PATH}/documents`, documentsRouter);
+  app.use(`${env.API_BASE_PATH}/settlements`, settlementsRouter);
+  app.use(`${env.API_BASE_PATH}/analytics`, analyticsRouter);
+  app.use(`${env.API_BASE_PATH}/audit`, auditRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

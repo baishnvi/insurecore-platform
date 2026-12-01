@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  backend:
+    name: Backend (typecheck, lint, tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: insurecore
+          POSTGRES_PASSWORD: insurecore_ci_only
+          POSTGRES_DB: insurecore
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U insurecore -d insurecore"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://insurecore:insurecore_ci_only@localhost:5432/insurecore
+      TEST_DATABASE_URL: postgresql://insurecore:insurecore_ci_only@localhost:5432/insurecore_test
+      REDIS_URL: redis://localhost:6379
+      QUEUE_ENABLED: 'false'
+      JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789
+      JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789
+      ENCRYPTION_KEY: ci-encryption-key-0123456789abcdef
+      DOCUMENT_SIGNING_SECRET: ci-document-signing-secret-0123456789
+      ANALYTICS_SERVICE_TOKEN: ci-analytics-token
+      STORAGE_ROOT: ./infra/test-storage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w backend
+      - run: npm run lint -w backend
+      - run: npm run test -w backend
+      - name: Upload backend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend (typecheck, lint, tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w frontend
+      - run: npm run lint -w frontend
+      - run: npm run test -w frontend
+      - run: npm run build -w frontend
+      - name: Upload frontend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          if-no-files-found: ignore
+
+  analytics:
+    name: Analytics (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: analytics/requirements-dev.txt
+      - run: pip install -r analytics/requirements-dev.txt
+      - run: python -m pytest analytics -q
+
+  compose:
+    name: Compose config validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write CI env
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_PASSWORD=insurecore_ci_only
+          JWT_ACCESS_SECRET=ci-access-secret-0123456789abcdef0123456789
+          JWT_REFRESH_SECRET=ci-refresh-secret-0123456789abcdef0123456789
+          ENCRYPTION_KEY=ci-encryption-key-0123456789abcdef
+          DOCUMENT_SIGNING_SECRET=ci-document-signing-secret-0123456789
+          ANALYTICS_SERVICE_TOKEN=ci-analytics-token
+          PAYMENT_WEBHOOK_SECRET=ci-payment-webhook-secret
+          EOF
+      - run: docker compose config --quiet

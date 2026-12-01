@@ -14,7 +14,7 @@ def test_health_returns_versioned_envelope() -> None:
     body = response.json()
     assert body["data"]["status"] == "ok"
     assert body["data"]["service"] == "insurecore-analytics"
-    assert body["data"]["version"] == "0.1.0"
+    assert body["data"]["version"] == "0.2.0"
     assert body["meta"]["requestId"] == response.headers["x-request-id"]
     uuid.UUID(response.headers["x-request-id"])
 
@@ -42,7 +42,7 @@ def test_ready_reports_core_check() -> None:
     body = response.json()
     assert body["data"]["status"] == "ready"
     assert body["data"]["checks"] == [
-        {"name": "core", "status": "ok", "detail": "no external dependencies required yet"}
+        {"name": "core", "status": "ok", "detail": "pricing and reporting modules loaded"}
     ]
 
 

@@ -99,10 +99,10 @@ export default function HomePage() {
             Synthetic data only
           </span>
           <a
-            href="#modules"
+            href="/login"
             className="rounded-full bg-mint-400 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-mint-300"
           >
-            Get a quote
+            Sign in
           </a>
         </div>
       </header>

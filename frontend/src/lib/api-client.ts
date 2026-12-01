@@ -62,11 +62,22 @@ export interface ApiRequestOptions<T> {
   signal?: AbortSignal;
 }
 
+export interface PaginationMeta {
+  requestId: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 export function getApiBaseUrl(): string {
   return API_BASE_URL;
 }
 
-export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>): Promise<T> {
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: ApiRequestOptions<T>,
+): Promise<{ data: T; meta: Record<string, unknown> & { requestId: string } }> {
   const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
   const headers: Record<string, string> = { Accept: 'application/json' };
 
@@ -126,5 +137,10 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>)
     );
   }
 
-  return parsed.data.data;
+  return { data: parsed.data.data, meta: parsed.data.meta };
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>): Promise<T> {
+  const envelope = await apiRequestWithMeta(path, options);
+  return envelope.data;
 }

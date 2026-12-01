@@ -47,7 +47,17 @@ venv/
 # Runtime data
 infra/backups/*
 !infra/backups/.gitkeep
+infra/storage/
+infra/test-storage/
 data/
+
+# Local diagnostic output
+*.out
+backend/*-output.txt
+frontend/*-output.txt
+backend/backend-final.txt
+backend/auth-out.txt
+backend/test-output.txt
 
 # Next.js
 .vercel
