@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Browser-side API contract. Server-side validation is authoritative; these
  * schemas only protect the UI from malformed or unexpected payloads.
  */
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1').replace(
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4100/api/v1').replace(
   /\/+$/,
   '',
 );
